@@ -59,8 +59,18 @@ jobs:
           python clonador.py clonar "PhysicalDrive$env:ORIGEN" PhysicalDrive0 --si
           if ($LASTEXITCODE -ne 1) { throw "debería haberse negado" }
           exit 0
-      - name: Clonar y verificar
+      - name: Clonar y verificar (consola)
         run: python clonador.py clonar PhysicalDrive${{ env.ORIGEN }} PhysicalDrive${{ env.DESTINO }} --si --verificar --bs 1M
+      - name: Clonar y verificar (interfaz gráfica)
+        run: |
+          pip install pillow
+          python tests/manejar_gui.py PhysicalDrive${{ env.ORIGEN }} PhysicalDrive${{ env.DESTINO }} capturas
+      - name: Guardar capturas de la interfaz
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-windows
+          path: capturas/
       - name: Comprobar el clon (con el original desconectado)
         shell: pwsh
         run: |
@@ -91,8 +101,11 @@ jobs:
           python-version: "3.12"
       - run: pip install pyinstaller
       - run: pyinstaller --onefile --uac-admin --console --name clonador clonador.py
+      - run: pyinstaller --onefile --uac-admin --windowed --name ClonadorDiscos clonador_gui.py
       - run: dist\clonador.exe --help
       - uses: actions/upload-artifact@v4
         with:
           name: clonador-windows
-          path: dist/clonador.exe
+          path: |
+            dist/ClonadorDiscos.exe
+            dist/clonador.exe

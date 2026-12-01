@@ -10,11 +10,49 @@ Solo usa la biblioteca estándar de Python 3.9+ (en Linux, también `lsblk`).
 > `listar` antes de clonar. El programa pide que escribas la ruta del destino
 > para confirmar.
 
-## Uso en Windows
+## Interfaz gráfica (la forma más fácil)
 
-1. Descarga `clonador.exe` (pestaña **Actions** del repositorio → última
-   ejecución → artefacto `clonador-windows`), o instala Python y usa
-   `python clonador.py` en lugar de `clonador.exe`.
+![Ventana del clonador](docs/captura.png)
+
+1. Elige qué quieres hacer: **Disco → Disco**, **Disco → Archivo de imagen**
+   o **Archivo de imagen → Disco**.
+2. Elige el **origen** y el **destino** en las listas. Cada disco aparece con
+   su tamaño, modelo y letras de unidad. El disco del sistema nunca aparece
+   como destino.
+3. Pulsa **Clonar**. Para confirmar, escribe el nombre del disco destino
+   (p. ej. `PhysicalDrive2` o `sdb`).
+4. Verás la barra de progreso con velocidad y tiempo restante. Puedes
+   **Cancelar** en cualquier momento.
+
+### Windows
+
+Descarga `ClonadorDiscos.exe` (pestaña **Actions** del repositorio → última
+ejecución correcta → artefacto `clonador-windows`, viene en un .zip) y haz
+doble clic. Windows pedirá permiso de administrador. No hace falta instalar
+Python.
+
+> Windows SmartScreen puede avisar de que la aplicación no está firmada:
+> pulsa *Más información → Ejecutar de todas formas*.
+
+### Linux
+
+```bash
+git clone https://github.com/Crisomber/DS-Proyect.git
+cd DS-Proyect
+sudo apt install python3-tk        # Fedora: sudo dnf install python3-tkinter
+python3 clonador_gui.py            # pulsa "Reiniciar como administrador"
+# o directamente:  sudo -E python3 clonador_gui.py
+```
+
+## Línea de comandos
+
+También se puede usar todo desde la terminal con `clonador.py`
+(o `clonador.exe` en Windows).
+
+### Windows
+
+1. Usa `clonador.exe` (viene junto a `ClonadorDiscos.exe`), o instala
+   Python y usa `python clonador.py` en lugar de `clonador.exe`.
 2. Abre **PowerShell o Símbolo del sistema como administrador**
    (clic derecho → *Ejecutar como administrador*).
 3. Ejecuta:
@@ -44,7 +82,7 @@ Detalles de Windows:
   sigue escribiendo mientras se copia. Lo más fiable es cerrar todo o
   arrancar desde un USB de Windows PE/Linux.
 
-## Uso en Linux
+### Linux
 
 ```bash
 # 1. Ver los discos conectados (modelo, tamaño, bus, montajes)

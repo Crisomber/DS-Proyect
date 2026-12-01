@@ -86,7 +86,7 @@ def test_parsear_tamano(texto, esperado):
 def test_restaurar_imagen_no_alineada_a_disco_rellena_sector(tmp_path):
     origen = crear(tmp_path / "a.img", 1000)  # no es múltiplo de 512
     destino = crear(tmp_path / "b.img", 1024, False)
-    hash_, malos = clonador.copiar(origen, destino, 1000, 4096, False, False,
+    hash_, malos = clonador.copiar(origen, destino, 1000, 4096, False,
                                    destino_es_disco=True)
     datos = open(destino, "rb").read()
     assert datos[:1000] == open(origen, "rb").read() and datos[1000:] == b"\0" * 24

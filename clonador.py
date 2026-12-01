@@ -27,8 +27,10 @@ import re
 import stat
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
+from typing import Callable
 
 SECTOR = 512
 BLOQUE_POR_DEFECTO = 4 * 1024 * 1024  # 4 MiB
@@ -252,6 +254,8 @@ def _powershell(script: str) -> str:
             ["powershell", "-NoProfile", "-NonInteractive", "-Command",
              "$ErrorActionPreference='Stop'; " + script],
             capture_output=True, text=True,
+            # Sin ventana de consola cuando se usa desde la interfaz gráfica.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except OSError as e:
         raise ErrorClonado(f"no se pudo ejecutar PowerShell: {e}") from e
@@ -326,10 +330,64 @@ def _listar_windows() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Lista de discos (para la interfaz gráfica)
+# ---------------------------------------------------------------------------
+
+def listar_discos() -> list[Dispositivo]:
+    """Discos físicos conectados, con tamaño, modelo y unidades montadas."""
+    if ES_WINDOWS:
+        return [
+            Dispositivo(
+                ruta=rf"\\.\PhysicalDrive{d['Number']}", es_disco=True,
+                tamano=int(d.get("Size") or 0), disco_fisico=str(d["Number"]),
+                montajes=[f"{l}:" for l in _como_lista(d.get("Letras"))],
+                es_sistema=bool(d.get("IsSystem") or d.get("IsBoot")),
+                nombre=" ".join(x for x in (
+                    d.get("Nombre") or "",
+                    (d.get("Bus") or "").replace("File Backed ", ""),
+                ) if x),
+            )
+            for d in discos_windows()
+        ]
+
+    mostrar_loop = os.environ.get("CLONADOR_MOSTRAR_LOOP") == "1"
+    datos = _lsblk("-o", "PATH,SIZE,TYPE,MODEL,TRAN,MOUNTPOINTS")
+    discos = []
+    for nodo in datos.get("blockdevices", []):
+        tipo = nodo.get("type")
+        if not (tipo == "disk" or (tipo == "loop" and mostrar_loop)):
+            continue
+        if not int(nodo.get("size") or 0):
+            continue
+        montajes: list[str] = []
+
+        def recorrer(n):
+            montajes.extend(m for m in (n.get("mountpoints") or []) if m)
+            for h in n.get("children", []):
+                recorrer(h)
+
+        recorrer(nodo)
+        discos.append(Dispositivo(
+            ruta=nodo["path"], es_disco=True, tamano=int(nodo["size"]),
+            disco_fisico=nodo["path"], montajes=montajes,
+            es_sistema="/" in montajes or "/boot" in montajes,
+            nombre=" ".join(x for x in ((nodo.get("model") or "").strip(),
+                                        (nodo.get("tran") or "").upper()) if x),
+        ))
+    return discos
+
+
+# ---------------------------------------------------------------------------
 # Comprobaciones de seguridad
 # ---------------------------------------------------------------------------
 
-def comprobar_seguridad(origen: str, destino: str) -> tuple[Dispositivo, Dispositivo]:
+def _avisar_stderr(texto: str) -> None:
+    print(texto, file=sys.stderr)
+
+
+def comprobar_seguridad(origen: str, destino: str,
+                        avisar: Callable[[str], None] = _avisar_stderr,
+                        ) -> tuple[Dispositivo, Dispositivo]:
     o = describir(origen)
     if not ES_WINDOWS and not os.path.exists(destino):
         raise ErrorClonado(
@@ -359,13 +417,12 @@ def comprobar_seguridad(origen: str, destino: str) -> tuple[Dispositivo, Disposi
             f"{', '.join(d.montajes)}. Desmóntalo antes de clonar."
         )
     if o.es_disco and (o.montajes or o.es_sistema):
-        print(
+        avisar(
             "AVISO: el origen está en uso"
             + (f" ({', '.join(o.montajes)})" if o.montajes else "")
             + ". Si se escribe en él durante la copia, el clon puede quedar "
             "inconsistente. Lo ideal es cerrar todos los programas o clonar "
-            "arrancando desde un USB.",
-            file=sys.stderr,
+            "arrancando desde un USB."
         )
     if d.tamano < o.tamano:
         raise ErrorClonado(
@@ -373,6 +430,15 @@ def comprobar_seguridad(origen: str, destino: str) -> tuple[Dispositivo, Disposi
             f"origen ({formato_tamano(o.tamano)})."
         )
     return o, d
+
+
+def nombre_corto(d: Dispositivo) -> str:
+    """Nombre que el usuario debe escribir para confirmar (sdb, PhysicalDrive2...)."""
+    if ES_WINDOWS and d.es_disco:
+        return f"PhysicalDrive{d.disco_fisico}"
+    if d.es_disco:
+        return os.path.basename(d.ruta)
+    return d.ruta
 
 
 def confirmar(o: Dispositivo, d: Dispositivo, texto_esperado: str) -> bool:
@@ -390,6 +456,8 @@ def confirmar(o: Dispositivo, d: Dispositivo, texto_esperado: str) -> bool:
         print(f"  Las unidades {', '.join(d.montajes)} del destino desaparecerán.")
     print()
     respuesta = input(f"Para continuar escribe el nombre del destino ({texto_esperado}): ")
+    if d.es_disco and not ES_WINDOWS and respuesta.strip() == d.ruta:
+        return True  # también vale la ruta completa (/dev/sdb)
     return respuesta.strip().lower() == texto_esperado.strip().lower()
 
 
@@ -397,31 +465,52 @@ def confirmar(o: Dispositivo, d: Dispositivo, texto_esperado: str) -> bool:
 # Copia
 # ---------------------------------------------------------------------------
 
+class Cancelado(ErrorClonado):
+    """El usuario canceló la operación."""
+
+    def __init__(self):
+        super().__init__("Operación cancelada por el usuario. "
+                         "El destino ha quedado incompleto.")
+
+
+# al_progresar(fase, hecho, total, velocidad_bytes_por_segundo)
+FuncionProgreso = Callable[[str, int, int, float], None]
+
+
 class Progreso:
-    def __init__(self, total: int, activo: bool = True):
+    """Notifica el avance como mucho cada 0,25 s y comprueba cancelaciones."""
+
+    def __init__(self, total: int, fase: str,
+                 al_progresar: FuncionProgreso | None = None,
+                 cancelar: threading.Event | None = None):
         self.total = total
-        self.activo = activo and sys.stderr.isatty()
+        self.fase = fase
+        self.al_progresar = al_progresar
+        self.cancelar = cancelar
         self.inicio = time.monotonic()
         self.ultimo = 0.0
 
     def actualizar(self, hecho: int, forzar: bool = False) -> None:
+        if self.cancelar is not None and self.cancelar.is_set():
+            raise Cancelado()
         ahora = time.monotonic()
-        if not self.activo or (not forzar and ahora - self.ultimo < 0.5):
+        if self.al_progresar is None or (not forzar and ahora - self.ultimo < 0.25):
             return
         self.ultimo = ahora
         velocidad = hecho / max(ahora - self.inicio, 1e-6)
-        pct = 100 * hecho / self.total if self.total else 100
-        restante = (self.total - hecho) / velocidad if velocidad else 0
-        sys.stderr.write(
-            f"\r  {pct:5.1f}%  {formato_tamano(hecho)} / "
-            f"{formato_tamano(self.total)}  "
-            f"{formato_tamano(velocidad)}/s  ETA {formato_tiempo(restante)}   "
-        )
-        sys.stderr.flush()
+        self.al_progresar(self.fase, hecho, self.total, velocidad)
 
-    def terminar(self) -> None:
-        if self.activo:
-            sys.stderr.write("\n")
+
+def progreso_consola(fase: str, hecho: int, total: int, velocidad: float) -> None:
+    pct = 100 * hecho / total if total else 100
+    restante = (total - hecho) / velocidad if velocidad else 0
+    sys.stderr.write(
+        f"\r  {pct:5.1f}%  {formato_tamano(hecho)} / {formato_tamano(total)}  "
+        f"{formato_tamano(velocidad)}/s  ETA {formato_tiempo(restante)}   "
+    )
+    if hecho >= total:
+        sys.stderr.write("\n")
+    sys.stderr.flush()
 
 
 def leer_con_rescate(fd: int, posicion: int, longitud: int,
@@ -442,9 +531,11 @@ def leer_con_rescate(fd: int, posicion: int, longitud: int,
 
 
 def copiar(origen: str, destino: str, tamano: int, bloque: int,
-           ignorar_errores: bool, mostrar_progreso: bool = True,
-           crear_destino: bool = False,
-           destino_es_disco: bool = False) -> tuple[str, list[int]]:
+           ignorar_errores: bool, *, crear_destino: bool = False,
+           destino_es_disco: bool = False,
+           al_progresar: FuncionProgreso | None = None,
+           cancelar: threading.Event | None = None,
+           informar: Callable[[str], None] = print) -> tuple[str, list[int]]:
     """Copia `tamano` bytes de origen a destino.
 
     Devuelve el hash SHA-256 de los datos copiados y la lista de sectores
@@ -461,7 +552,7 @@ def copiar(origen: str, destino: str, tamano: int, bloque: int,
         raise
     hash_ = hashlib.sha256()
     malos: list[int] = []
-    progreso = Progreso(tamano, mostrar_progreso)
+    progreso = Progreso(tamano, "copiando", al_progresar, cancelar)
     try:
         hecho = 0
         while hecho < tamano:
@@ -474,8 +565,8 @@ def copiar(origen: str, destino: str, tamano: int, bloque: int,
                 if not ignorar_errores:
                     raise ErrorClonado(
                         f"Error de lectura en el byte {hecho} "
-                        f"(sector {hecho // SECTOR}): {e}. Usa "
-                        f"--ignorar-errores para saltar sectores dañados."
+                        f"(sector {hecho // SECTOR}): {e}. Activa la opción de "
+                        f"ignorar errores para saltar sectores dañados."
                     ) from e
                 datos = leer_con_rescate(fd_o, hecho, n, malos)
 
@@ -490,12 +581,11 @@ def copiar(origen: str, destino: str, tamano: int, bloque: int,
             hecho += n
             progreso.actualizar(hecho)
         progreso.actualizar(hecho, forzar=True)
-        progreso.terminar()
-        print("  Vaciando cachés al disco (puede tardar)...")
+        informar("  Vaciando cachés al disco (puede tardar)...")
         try:
             os.fsync(fd_d)
         except OSError as e:
-            print(f"  AVISO: no se pudo vaciar la caché: {e}", file=sys.stderr)
+            informar(f"  AVISO: no se pudo vaciar la caché: {e}")
     finally:
         os.close(fd_o)
         os.close(fd_d)
@@ -503,9 +593,10 @@ def copiar(origen: str, destino: str, tamano: int, bloque: int,
 
 
 def hash_de(ruta: str, tamano: int, bloque: int,
-            mostrar_progreso: bool = True) -> str:
+            al_progresar: FuncionProgreso | None = None,
+            cancelar: threading.Event | None = None) -> str:
     hash_ = hashlib.sha256()
-    progreso = Progreso(tamano, mostrar_progreso)
+    progreso = Progreso(tamano, "verificando", al_progresar, cancelar)
     fd = os.open(ruta, os.O_RDONLY | O_BINARY)
     try:
         hecho = 0
@@ -521,7 +612,6 @@ def hash_de(ruta: str, tamano: int, bloque: int,
     finally:
         os.close(fd)
     progreso.actualizar(hecho, forzar=True)
-    progreso.terminar()
     return hash_.hexdigest()
 
 
@@ -537,6 +627,122 @@ def soltar_cache(ruta: str) -> None:
             os.close(fd)
     except OSError:
         pass
+
+
+# ---------------------------------------------------------------------------
+# Proceso completo de clonado (lo usan la consola y la interfaz gráfica)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Opciones:
+    bs: int = BLOQUE_POR_DEFECTO
+    verificar: bool = True
+    ignorar_errores: bool = False
+    log_errores: str | None = None
+
+
+def realizar_clonado(o: Dispositivo, d: Dispositivo, opc: Opciones, *,
+                     crear_destino: bool = False,
+                     informar: Callable[[str], None] = print,
+                     al_progresar: FuncionProgreso | None = None,
+                     cancelar: threading.Event | None = None) -> int:
+    """Copia `o` en `d` (ya validados y confirmados).
+
+    Códigos: 0 correcto, 2 falló la verificación, 3 hubo sectores ilegibles.
+    Lanza ErrorClonado (o Cancelado) si no se puede completar.
+    """
+    if ES_WINDOWS and o.es_disco and o.montajes:
+        # Escribe al disco los datos pendientes en caché de las unidades del
+        # origen, para que la copia sector a sector los incluya.
+        letras = ",".join(m.rstrip(":") for m in o.montajes)
+        informar(f"Vaciando la caché de escritura de {', '.join(o.montajes)}...")
+        try:
+            _powershell(f"Write-VolumeCache -DriveLetter {letras}")
+        except ErrorClonado as e:
+            informar(f"  AVISO: no se pudo vaciar la caché: {e}")
+
+    # En Windows no se puede escribir sobre volúmenes montados: se pone el
+    # disco de destino "sin conexión" durante la copia.
+    offline = ES_WINDOWS and d.es_disco
+    if offline:
+        informar(f"Poniendo el disco {d.disco_fisico} sin conexión...")
+        _set_disco_offline(int(d.disco_fisico), True)
+
+    codigo = 0
+    try:
+        informar(f"Copiando {formato_tamano(o.tamano)} de {o.ruta} a {d.ruta}...")
+        inicio = time.monotonic()
+        hash_copia, malos = copiar(
+            o.ruta, d.ruta, o.tamano, opc.bs, opc.ignorar_errores,
+            crear_destino=crear_destino, destino_es_disco=d.es_disco,
+            al_progresar=al_progresar, cancelar=cancelar, informar=informar,
+        )
+        duracion = time.monotonic() - inicio
+        informar(f"  Copia terminada en {formato_tiempo(duracion)} "
+                 f"({formato_tamano(o.tamano / max(duracion, 1e-6))}/s).")
+        informar(f"  SHA-256 del origen: {hash_copia}")
+
+        if malos:
+            informar(f"  AVISO: {len(malos)} sector(es) ilegible(s) "
+                     f"rellenado(s) con ceros.")
+            if opc.log_errores:
+                with open(opc.log_errores, "w") as f:
+                    f.writelines(f"{s}\n" for s in malos)
+                informar(f"  Lista de sectores guardada en {opc.log_errores}")
+            else:
+                informar(f"  Primeros sectores: {malos[:10]}")
+
+        if opc.verificar:
+            informar("Verificando el destino...")
+            soltar_cache(d.ruta)
+            hash_dest = hash_de(d.ruta, o.tamano, opc.bs, al_progresar, cancelar)
+            if hash_dest == hash_copia:
+                informar("  [OK] Verificación correcta: el destino es idéntico.")
+            else:
+                informar("  [ERROR] ¡La verificación FALLÓ! El destino no coincide.")
+                informar(f"  SHA-256 del destino: {hash_dest}")
+                codigo = 2
+        if malos and codigo == 0:
+            codigo = 3
+    finally:
+        if offline:
+            try:
+                _set_disco_offline(int(d.disco_fisico), False)
+                informar(f"Disco {d.disco_fisico} puesto en línea de nuevo.")
+            except ErrorClonado:
+                informar(
+                    f"AVISO: Windows no ha podido poner en línea el disco "
+                    f"{d.disco_fisico}. Es normal si el disco original sigue "
+                    "conectado (ambos tienen la misma firma). Desconecta el "
+                    "original o ponlo en línea desde 'Administración de "
+                    "discos' (diskmgmt.msc)."
+                )
+
+    if not crear_destino and not ES_WINDOWS and d.es_disco:
+        subprocess.run(["blockdev", "--rereadpt", d.ruta],
+                       capture_output=True, check=False)
+    if not crear_destino and d.tamano > o.tamano:
+        informar(
+            f"Nota: el destino es {formato_tamano(d.tamano - o.tamano)} más "
+            "grande que el origen. Ese espacio queda sin asignar.\n"
+            + ("  Puedes ampliar la última partición desde 'Administración de "
+               "discos' (clic derecho > Extender volumen)."
+               if ES_WINDOWS else
+               f"  - Si el disco usa GPT: sudo sgdisk -e {d.ruta}\n"
+               "  - Después amplía la última partición con gparted o growpart.")
+        )
+    return codigo
+
+
+def preparar_imagen(origen: str, archivo: str) -> tuple[Dispositivo, Dispositivo]:
+    """Valida un clonado de disco a archivo de imagen nuevo."""
+    o = describir(normalizar_ruta(origen))
+    if o.es_disco and not es_admin():
+        raise ErrorClonado("Se necesitan permisos de administrador.")
+    archivo = os.path.abspath(archivo)
+    if os.path.normcase(archivo) == os.path.normcase(o.ruta):
+        raise ErrorClonado("El origen y el destino son el mismo.")
+    return o, Dispositivo(archivo, False, o.tamano, None)
 
 
 # ---------------------------------------------------------------------------
@@ -556,102 +762,26 @@ def ejecutar_clonado(origen: str, destino: str, args,
     origen, destino = normalizar_ruta(origen), normalizar_ruta(destino)
 
     if crear_destino:
-        o = describir(origen)
-        if o.es_disco and not es_admin():
-            raise ErrorClonado("Se necesitan permisos de administrador.")
-        if os.path.exists(destino) and not args.si:
-            r = input(f"El archivo {destino} ya existe. ¿Sobrescribir? [s/N] ")
+        o, d = preparar_imagen(origen, destino)
+        if os.path.exists(d.ruta) and not args.si:
+            r = input(f"El archivo {d.ruta} ya existe. ¿Sobrescribir? [s/N] ")
             if r.strip().lower() not in ("s", "si", "sí"):
                 print("Cancelado.")
                 return 1
-        d = Dispositivo(os.path.abspath(destino), False, o.tamano, None)
     else:
         o, d = comprobar_seguridad(origen, destino)
-        texto = (f"PhysicalDrive{d.disco_fisico}" if ES_WINDOWS and d.es_disco
-                 else destino)
-        if not args.si and not confirmar(o, d, texto):
+        if not args.si and not confirmar(o, d, nombre_corto(d)):
             print("Cancelado: la confirmación no coincide.")
             return 1
 
-    # En Windows no se puede escribir sobre volúmenes montados: se pone el
-    # disco de destino "sin conexión" durante la copia.
-    if ES_WINDOWS and o.es_disco and o.montajes:
-        # Escribe al disco los datos pendientes en caché de las unidades del
-        # origen, para que la copia sector a sector los incluya.
-        letras = ",".join(m.rstrip(":") for m in o.montajes)
-        print(f"\nVaciando la caché de escritura de {', '.join(o.montajes)}...")
-        try:
-            _powershell(f"Write-VolumeCache -DriveLetter {letras}")
-        except ErrorClonado as e:
-            print(f"  AVISO: no se pudo vaciar la caché: {e}", file=sys.stderr)
-
-    offline = ES_WINDOWS and d.es_disco
-    if offline:
-        print(f"\nPoniendo el disco {d.disco_fisico} sin conexión...")
-        _set_disco_offline(int(d.disco_fisico), True)
-
-    codigo = 0
-    try:
-        print(f"\nCopiando {formato_tamano(o.tamano)} de {o.ruta} a {d.ruta}...")
-        inicio = time.monotonic()
-        hash_copia, malos = copiar(
-            o.ruta, d.ruta, o.tamano, args.bs, args.ignorar_errores,
-            not args.silencioso, crear_destino, d.es_disco,
-        )
-        duracion = time.monotonic() - inicio
-        print(f"  Copia terminada en {formato_tiempo(duracion)} "
-              f"({formato_tamano(o.tamano / max(duracion, 1e-6))}/s).")
-        print(f"  SHA-256 del origen: {hash_copia}")
-
-        if malos:
-            print(f"\n  AVISO: {len(malos)} sector(es) ilegible(s) rellenado(s) "
-                  f"con ceros.")
-            if args.log_errores:
-                with open(args.log_errores, "w") as f:
-                    f.writelines(f"{s}\n" for s in malos)
-                print(f"  Lista de sectores guardada en {args.log_errores}")
-            else:
-                print(f"  Primeros sectores: {malos[:10]}")
-
-        if args.verificar:
-            print("\nVerificando el destino...")
-            soltar_cache(d.ruta)
-            hash_dest = hash_de(d.ruta, o.tamano, args.bs, not args.silencioso)
-            if hash_dest == hash_copia:
-                print("  [OK] Verificación correcta: el destino es idéntico.")
-            else:
-                print("  [ERROR] ¡La verificación FALLÓ! El destino no coincide.")
-                print(f"  SHA-256 del destino: {hash_dest}")
-                codigo = 2
-        if malos and codigo == 0:
-            codigo = 3
-    finally:
-        if offline:
-            try:
-                _set_disco_offline(int(d.disco_fisico), False)
-                print(f"\nDisco {d.disco_fisico} puesto en línea de nuevo.")
-            except ErrorClonado:
-                print(
-                    f"\nAVISO: Windows no ha podido poner en línea el disco "
-                    f"{d.disco_fisico}. Es normal si el disco original sigue "
-                    "conectado (ambos tienen la misma firma). Desconecta el "
-                    "original o ponlo en línea desde 'Administración de "
-                    "discos' (diskmgmt.msc).", file=sys.stderr,
-                )
-
-    if not crear_destino and not ES_WINDOWS and d.es_disco:
-        subprocess.run(["blockdev", "--rereadpt", d.ruta],
-                       capture_output=True, check=False)
-    if not crear_destino and d.tamano > o.tamano:
-        print(
-            f"\nNota: el destino es {formato_tamano(d.tamano - o.tamano)} más "
-            "grande que el origen. Ese espacio queda sin asignar.\n"
-            + ("  Puedes ampliar la última partición desde 'Administración de "
-               "discos' (clic derecho > Extender volumen)."
-               if ES_WINDOWS else
-               f"  - Si el disco usa GPT: sudo sgdisk -e {d.ruta}\n"
-               "  - Después amplía la última partición con gparted o growpart.")
-        )
+    print()
+    mostrar = not args.silencioso and sys.stderr.isatty()
+    codigo = realizar_clonado(
+        o, d, Opciones(args.bs, args.verificar, args.ignorar_errores,
+                       args.log_errores),
+        crear_destino=crear_destino,
+        al_progresar=progreso_consola if mostrar else None,
+    )
     print("\nListo.")
     return codigo
 
