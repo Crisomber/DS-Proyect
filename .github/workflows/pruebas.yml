@@ -23,6 +23,8 @@ jobs:
   windows-discos-reales:
     # Clona un disco virtual (VHD) a otro como si fueran discos físicos.
     runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -56,6 +58,7 @@ jobs:
         run: |
           python clonador.py clonar "PhysicalDrive$env:ORIGEN" PhysicalDrive0 --si
           if ($LASTEXITCODE -ne 1) { throw "debería haberse negado" }
+          exit 0
       - name: Clonar y verificar
         run: python clonador.py clonar PhysicalDrive${{ env.ORIGEN }} PhysicalDrive${{ env.DESTINO }} --si --verificar --bs 1M
       - name: Comprobar el clon (con el original desconectado)

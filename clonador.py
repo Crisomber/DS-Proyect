@@ -318,7 +318,7 @@ def _listar_windows() -> None:
             marcas.append("[SIN CONEXIÓN]")
         print(f"{'PhysicalDrive' + str(d['Number']):<22}"
               f"{formato_tamano(int(d.get('Size') or 0)):>12}  "
-              f"{(d.get('Bus') or ''):<8}{(d.get('Estilo') or ''):<6}"
+              f"{(d.get('Bus') or '').replace('File Backed ', '')[:7]:<8}{(d.get('Estilo') or ''):<6}"
               f"{(d.get('Nombre') or '')[:27]:<28}{letras} {' '.join(marcas)}")
 
 
