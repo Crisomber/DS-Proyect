@@ -247,11 +247,14 @@ function Info($d) {
 
 
 def _powershell(script: str) -> str:
-    r = subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-         "$ErrorActionPreference='Stop'; " + script],
-        capture_output=True, text=True,
-    )
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+             "$ErrorActionPreference='Stop'; " + script],
+            capture_output=True, text=True,
+        )
+    except OSError as e:
+        raise ErrorClonado(f"no se pudo ejecutar PowerShell: {e}") from e
     if r.returncode != 0:
         raise ErrorClonado(f"PowerShell falló: {r.stderr.strip() or r.stdout.strip()}")
     return r.stdout

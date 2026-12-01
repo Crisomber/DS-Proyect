@@ -153,7 +153,10 @@ def test_windows_pone_destino_sin_conexion_y_lo_restaura(windows_simulado,
     def copiar_falso(*a, **k):
         raise clonador.ErrorClonado("fallo simulado")
 
+    scripts = []
+    monkeypatch.setattr(clonador, "_powershell", lambda sc: scripts.append(sc) or "")
     monkeypatch.setattr(clonador, "copiar", copiar_falso)
     codigo = clonador.main(["clonar", "PhysicalDrive1", "PhysicalDrive2", "--si"])
     assert codigo == 1
     assert llamadas == [(2, True), (2, False)]  # se restaura aunque falle
+    assert scripts == ["Write-VolumeCache -DriveLetter D"]  # caché del origen
