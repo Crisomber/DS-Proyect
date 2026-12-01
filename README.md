@@ -1,17 +1,50 @@
 # Clonador de discos
 
-Herramienta de línea de comandos para Linux que clona discos duros/SSD
+Herramienta de línea de comandos para **Windows y Linux** que clona discos duros/SSD
 **sector a sector**: copia tabla de particiones, gestor de arranque y datos,
 de modo que el disco destino queda arrancable e idéntico al original.
 
-Solo usa la biblioteca estándar de Python 3.9+ y `lsblk` (viene en cualquier
-distribución).
+Solo usa la biblioteca estándar de Python 3.9+ (en Linux, también `lsblk`).
 
 > ⚠️ **El destino se borra por completo.** Comprueba los nombres con
 > `listar` antes de clonar. El programa pide que escribas la ruta del destino
 > para confirmar.
 
-## Uso
+## Uso en Windows
+
+1. Descarga `clonador.exe` (pestaña **Actions** del repositorio → última
+   ejecución → artefacto `clonador-windows`), o instala Python y usa
+   `python clonador.py` en lugar de `clonador.exe`.
+2. Abre **PowerShell o Símbolo del sistema como administrador**
+   (clic derecho → *Ejecutar como administrador*).
+3. Ejecuta:
+
+```powershell
+# Ver los discos: número, tamaño, modelo, letras de unidad y cuál es el del sistema
+.\clonador.exe listar
+
+# Clonar el disco 1 en el disco 2 y verificar
+.\clonador.exe clonar PhysicalDrive1 PhysicalDrive2 --verificar
+
+# Guardar un disco en un archivo y restaurarlo después
+.\clonador.exe imagen PhysicalDrive1 D:\copia.img --verificar
+.\clonador.exe restaurar D:\copia.img PhysicalDrive2 --verificar
+```
+
+Detalles de Windows:
+
+- Los discos se indican como `PhysicalDriveN` (el número que aparece en
+  `listar` y en *Administración de discos*).
+- Durante la copia, el disco destino se pone **sin conexión** (sus letras de
+  unidad desaparecen) y al acabar se vuelve a poner en línea.
+- Si al terminar el original sigue conectado, Windows puede dejar el clon sin
+  conexión por "conflicto de firma" (los dos discos son idénticos). Es
+  normal: desconecta el original o ponlo en línea desde `diskmgmt.msc`.
+- Para clonar el disco donde está Windows (C:), funciona, pero el sistema
+  sigue escribiendo mientras se copia. Lo más fiable es cerrar todo o
+  arrancar desde un USB de Windows PE/Linux.
+
+## Uso en Linux
 
 ```bash
 # 1. Ver los discos conectados (modelo, tamaño, bus, montajes)
@@ -38,7 +71,9 @@ verificación · `3` copiado, pero con sectores ilegibles.
 ## Controles de seguridad
 
 - Se niega si origen y destino son el mismo o están en el mismo disco físico.
-- Se niega si el destino (o cualquiera de sus particiones) está montado.
+- Se niega a sobrescribir el disco del sistema operativo en uso.
+- Linux: se niega si el destino (o cualquiera de sus particiones) está montado.
+  Windows: pone el destino sin conexión durante la copia.
 - Se niega si el destino es más pequeño que el origen.
 - Avisa si el origen está montado (lo ideal es clonar desde un USB live).
 - Pide confirmación escribiendo la ruta exacta del destino.
@@ -57,3 +92,7 @@ verificación · `3` copiado, pero con sectores ilegibles.
 ```bash
 python3 -m pytest tests
 ```
+
+La integración continua (`.github/workflows/pruebas.yml`) ejecuta las pruebas
+en Linux y Windows, clona de verdad un disco virtual VHD a otro en Windows y
+genera `clonador.exe`.
