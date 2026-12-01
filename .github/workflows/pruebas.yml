@@ -73,6 +73,9 @@ jobs:
             Get-Partition -DiskNumber $env:DESTINO | Where-Object Type -eq Basic | Add-PartitionAccessPath -AssignDriveLetter
             $letra = (Get-Partition -DiskNumber $env:DESTINO | Where-Object Type -eq Basic).DriveLetter
           }
+          Get-Partition -DiskNumber $env:DESTINO | Format-Table PartitionNumber,Type,DriveLetter,Size
+          Write-Host "Unidad del clon: $letra"
+          Get-ChildItem "${letra}:\" | Format-Table Name,Length
           $texto = Get-Content "${letra}:\prueba.txt"
           Write-Host "Contenido del clon: $texto"
           if ($texto -ne "hola desde el disco original") { throw "el clon no contiene el archivo" }

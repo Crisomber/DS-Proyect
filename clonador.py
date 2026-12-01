@@ -572,6 +572,16 @@ def ejecutar_clonado(origen: str, destino: str, args,
 
     # En Windows no se puede escribir sobre volúmenes montados: se pone el
     # disco de destino "sin conexión" durante la copia.
+    if ES_WINDOWS and o.es_disco and o.montajes:
+        # Escribe al disco los datos pendientes en caché de las unidades del
+        # origen, para que la copia sector a sector los incluya.
+        letras = ",".join(m.rstrip(":") for m in o.montajes)
+        print(f"\nVaciando la caché de escritura de {', '.join(o.montajes)}...")
+        try:
+            _powershell(f"Write-VolumeCache -DriveLetter {letras}")
+        except ErrorClonado as e:
+            print(f"  AVISO: no se pudo vaciar la caché: {e}", file=sys.stderr)
+
     offline = ES_WINDOWS and d.es_disco
     if offline:
         print(f"\nPoniendo el disco {d.disco_fisico} sin conexión...")
