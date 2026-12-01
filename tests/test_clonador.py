@@ -57,14 +57,14 @@ def test_sectores_ilegibles_se_rellenan_con_ceros(tmp_path, monkeypatch):
     origen = crear(tmp_path / "a.img", 64 * 1024)
     destino = crear(tmp_path / "b.img", 64 * 1024, False)
     malo = 10 * clonador.SECTOR
-    pread_real = os.pread
+    leer_real = clonador.leer
 
-    def pread_falso(fd, n, pos):
+    def leer_falso(fd, n, pos):
         if pos <= malo < pos + n:
             raise OSError(5, "Input/output error")
-        return pread_real(fd, n, pos)
+        return leer_real(fd, n, pos)
 
-    monkeypatch.setattr(clonador.os, "pread", pread_falso)
+    monkeypatch.setattr(clonador, "leer", leer_falso)
     # Sin --ignorar-errores aborta
     assert clonador.main(["clonar", origen, destino, "--si", "--silencioso"]) == 1
     # Con --ignorar-errores continúa y avisa (código 3)
@@ -81,3 +81,79 @@ def test_sectores_ilegibles_se_rellenan_con_ceros(tmp_path, monkeypatch):
                                             ("1GiB", 1 << 30), ("4096", 4096)])
 def test_parsear_tamano(texto, esperado):
     assert clonador.parsear_tamano(texto) == esperado
+
+
+def test_restaurar_imagen_no_alineada_a_disco_rellena_sector(tmp_path):
+    origen = crear(tmp_path / "a.img", 1000)  # no es múltiplo de 512
+    destino = crear(tmp_path / "b.img", 1024, False)
+    hash_, malos = clonador.copiar(origen, destino, 1000, 4096, False, False,
+                                   destino_es_disco=True)
+    datos = open(destino, "rb").read()
+    assert datos[:1000] == open(origen, "rb").read() and datos[1000:] == b"\0" * 24
+    assert malos == []
+
+
+# --- Lógica de Windows (simulada, se ejecuta en cualquier sistema) ---------
+
+@pytest.mark.parametrize("texto,numero", [
+    ("PhysicalDrive1", 1), ("physicaldrive12", 12), (r"\\.\PhysicalDrive0", 0),
+    ("C:", None), ("disco.img", None), ("/dev/sda", None),
+])
+def test_numero_disco_windows(texto, numero):
+    assert clonador.numero_disco_windows(texto) == numero
+
+
+DISCOS_FALSOS = {
+    0: {"Number": 0, "Nombre": "SSD Sistema", "Size": 500 << 30,
+        "IsSystem": True, "IsBoot": True, "Letras": ["C"]},
+    1: {"Number": 1, "Nombre": "HDD Viejo", "Size": 250 << 30,
+        "IsSystem": False, "IsBoot": False, "Letras": "D"},
+    2: {"Number": 2, "Nombre": "SSD Nuevo", "Size": 1000 << 30,
+        "IsSystem": False, "IsBoot": False, "Letras": ["E", "F"]},
+    3: {"Number": 3, "Nombre": "USB", "Size": 16 << 30,
+        "IsSystem": False, "IsBoot": False, "Letras": None},
+}
+
+
+@pytest.fixture
+def windows_simulado(monkeypatch):
+    monkeypatch.setattr(clonador, "ES_WINDOWS", True)
+    monkeypatch.setattr(clonador, "es_admin", lambda: True)
+    monkeypatch.setattr(clonador, "info_disco_windows", lambda n: DISCOS_FALSOS[n])
+
+
+def test_windows_clonado_valido(windows_simulado):
+    o, d = clonador.comprobar_seguridad("PhysicalDrive1", "PhysicalDrive2")
+    assert o.montajes == ["D:"] and d.montajes == ["E:", "F:"]
+    assert d.ruta == r"\\.\PhysicalDrive2" and d.es_disco
+
+
+@pytest.mark.parametrize("origen,destino,mensaje", [
+    ("PhysicalDrive1", "PhysicalDrive0", "sistema"),
+    ("PhysicalDrive1", "PhysicalDrive1", "mismo"),
+    ("PhysicalDrive1", "PhysicalDrive3", "pequeño"),
+])
+def test_windows_rechazos(windows_simulado, origen, destino, mensaje):
+    with pytest.raises(clonador.ErrorClonado, match=mensaje):
+        clonador.comprobar_seguridad(origen, destino)
+
+
+def test_windows_requiere_admin(windows_simulado, monkeypatch):
+    monkeypatch.setattr(clonador, "es_admin", lambda: False)
+    with pytest.raises(clonador.ErrorClonado, match="administrador"):
+        clonador.comprobar_seguridad("PhysicalDrive1", "PhysicalDrive2")
+
+
+def test_windows_pone_destino_sin_conexion_y_lo_restaura(windows_simulado,
+                                                          monkeypatch, tmp_path):
+    llamadas = []
+    monkeypatch.setattr(clonador, "_set_disco_offline",
+                        lambda n, off: llamadas.append((n, off)))
+
+    def copiar_falso(*a, **k):
+        raise clonador.ErrorClonado("fallo simulado")
+
+    monkeypatch.setattr(clonador, "copiar", copiar_falso)
+    codigo = clonador.main(["clonar", "PhysicalDrive1", "PhysicalDrive2", "--si"])
+    assert codigo == 1
+    assert llamadas == [(2, True), (2, False)]  # se restaura aunque falle

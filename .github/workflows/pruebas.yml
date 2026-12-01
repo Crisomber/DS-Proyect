@@ -1,0 +1,92 @@
+name: Pruebas y ejecutable
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pruebas:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest -v tests
+
+  windows-discos-reales:
+    # Clona un disco virtual (VHD) a otro como si fueran discos físicos.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Crear dos discos virtuales con particiones y datos
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\vhd | Out-Null
+          @"
+          create vdisk file="C:\vhd\origen.vhd" maximum=128 type=fixed
+          create vdisk file="C:\vhd\destino.vhd" maximum=200 type=fixed
+          "@ | Set-Content C:\vhd\crear.txt
+          diskpart /s C:\vhd\crear.txt
+          $o = (Mount-DiskImage C:\vhd\origen.vhd -PassThru | Get-DiskImage).Number
+          $d = (Mount-DiskImage C:\vhd\destino.vhd -PassThru | Get-DiskImage).Number
+          Initialize-Disk -Number $o -PartitionStyle GPT
+          $p = New-Partition -DiskNumber $o -UseMaximumSize -AssignDriveLetter
+          Format-Volume -DriveLetter $p.DriveLetter -FileSystem NTFS -Confirm:$false | Out-Null
+          "hola desde el disco original" | Set-Content "$($p.DriveLetter):\prueba.txt"
+          # El destino también tiene un volumen montado, para probar que se pone sin conexión
+          Initialize-Disk -Number $d -PartitionStyle MBR
+          $q = New-Partition -DiskNumber $d -UseMaximumSize -AssignDriveLetter
+          Format-Volume -DriveLetter $q.DriveLetter -FileSystem NTFS -Confirm:$false | Out-Null
+          "ORIGEN=$o" >> $env:GITHUB_ENV
+          "DESTINO=$d" >> $env:GITHUB_ENV
+      - name: Listar discos
+        run: python clonador.py listar
+      - name: Rechaza clonar sobre el disco del sistema
+        shell: pwsh
+        run: |
+          python clonador.py clonar "PhysicalDrive$env:ORIGEN" PhysicalDrive0 --si
+          if ($LASTEXITCODE -ne 1) { throw "debería haberse negado" }
+      - name: Clonar y verificar
+        run: python clonador.py clonar PhysicalDrive${{ env.ORIGEN }} PhysicalDrive${{ env.DESTINO }} --si --verificar --bs 1M
+      - name: Comprobar el clon (con el original desconectado)
+        shell: pwsh
+        run: |
+          Dismount-DiskImage C:\vhd\origen.vhd | Out-Null
+          Set-Disk -Number $env:DESTINO -IsOffline $false
+          Start-Sleep 3
+          Get-Disk -Number $env:DESTINO | Format-List Number,PartitionStyle,Size,IsOffline
+          $letra = (Get-Partition -DiskNumber $env:DESTINO | Where-Object Type -eq Basic).DriveLetter
+          if (-not $letra) {
+            Get-Partition -DiskNumber $env:DESTINO | Where-Object Type -eq Basic | Add-PartitionAccessPath -AssignDriveLetter
+            $letra = (Get-Partition -DiskNumber $env:DESTINO | Where-Object Type -eq Basic).DriveLetter
+          }
+          $texto = Get-Content "${letra}:\prueba.txt"
+          Write-Host "Contenido del clon: $texto"
+          if ($texto -ne "hola desde el disco original") { throw "el clon no contiene el archivo" }
+          if ((Get-Disk -Number $env:DESTINO).PartitionStyle -ne "GPT") { throw "la tabla debería ser GPT" }
+
+  ejecutable-windows:
+    needs: [pruebas, windows-discos-reales]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --uac-admin --console --name clonador clonador.py
+      - run: dist\clonador.exe --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clonador-windows
+          path: dist/clonador.exe
