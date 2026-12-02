@@ -521,7 +521,7 @@ def _elegir_motor(nombre: str | None) -> Motor:
                              + instrucciones_instalacion())
     if nombre:
         for m in disponibles:
-            if m.nombre.lower().startswith(nombre.lower()):
+            if nombre.lower() in m.nombre.lower():
                 return m
         raise ErrorAntivirus(f"Motor '{nombre}' no disponible. Disponibles: "
                              + ", ".join(m.nombre for m in disponibles))

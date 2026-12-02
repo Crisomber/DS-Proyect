@@ -115,3 +115,14 @@ def test_cli_sin_motores(monkeypatch, capsys):
     monkeypatch.setattr(av, "motores_disponibles", lambda: [])
     assert av.main(["analizar", "."]) == 2
     assert "No hay ningún motor" in capsys.readouterr().err
+
+
+def test_elegir_motor_por_parte_del_nombre(monkeypatch):
+    defender, clam = av.MotorDefender(), av.MotorClamAV()
+    monkeypatch.setattr(av, "motores_disponibles", lambda: [defender, clam])
+    assert av._elegir_motor("defender") is defender
+    assert av._elegir_motor("Microsoft Defender") is defender
+    assert av._elegir_motor("clam") is clam
+    assert av._elegir_motor(None) is defender
+    with pytest.raises(av.ErrorAntivirus):
+        av._elegir_motor("kaspersky")
