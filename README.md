@@ -1,3 +1,12 @@
+# Herramientas DS: clonador de discos y antivirus
+
+Dos programas con ventana, para Windows y Linux:
+
+- **Clonador de discos** (`clonador_gui.py` / `ClonadorDiscos.exe`)
+- **Antivirus** (`antivirus_gui.py` / `Antivirus.exe`) — ver [más abajo](#antivirus)
+
+---
+
 # Clonador de discos
 
 Herramienta de línea de comandos para **Windows y Linux** que clona discos duros/SSD
@@ -134,3 +143,61 @@ python3 -m pytest tests
 La integración continua (`.github/workflows/pruebas.yml`) ejecuta las pruebas
 en Linux y Windows, clona de verdad un disco virtual VHD a otro en Windows y
 genera `clonador.exe`.
+
+---
+
+# Antivirus
+
+![Ventana del antivirus](docs/antivirus.png)
+
+Detector de virus con ventana. **No trae una base de virus propia**: usa
+motores antivirus reales, cuyas bases tienen millones de firmas que se
+actualizan a diario.
+
+| Sistema | Motor | Qué hay que instalar |
+|---|---|---|
+| Windows | **Microsoft Defender** (incluido en Windows) o ClamAV | Nada |
+| Linux | **ClamAV** (gratuito, código abierto) | `sudo apt install clamav clamav-freshclam` |
+
+## Qué hace
+
+- **Análisis rápido**: Descargas, Escritorio, Documentos, carpetas temporales y
+  programas que arrancan con el sistema.
+- **Analizar carpeta o disco**: cualquier carpeta, un USB o un disco entero
+  (por ejemplo, un disco antes o después de clonarlo).
+- **Analizar archivos** sueltos.
+- Por cada amenaza: **Poner en cuarentena** (recomendado), **Eliminar** o **Ignorar**.
+- **Cuarentena**: los archivos se guardan alterados para que no se puedan
+  ejecutar; se pueden **restaurar** si eran un falso positivo.
+- **Actualizar firmas** con un botón.
+
+## Uso
+
+**Windows:** abre `Antivirus.exe` (viene en el mismo .zip `clonador-windows`).
+
+**Linux:**
+
+```bash
+sudo apt install clamav clamav-freshclam python3-tk
+sudo freshclam                     # primera descarga de firmas (unos minutos)
+python3 antivirus_gui.py
+# Para analizar carpetas del sistema o actualizar firmas desde la ventana:
+sudo -E python3 antivirus_gui.py
+```
+
+**Consola:**
+
+```bash
+python3 antivirus.py motores                 # qué motores hay
+python3 antivirus.py rapido --cuarentena     # análisis rápido y aislar
+python3 antivirus.py analizar /media/usb     # analizar un USB
+python3 antivirus.py cuarentena              # ver archivos aislados
+python3 antivirus.py restaurar ID
+```
+
+> Para comprobar que funciona sin riesgo, usa el archivo de prueba
+> [EICAR](https://www.eicar.org/download-anti-malware-testfile/): es inofensivo
+> y todos los antivirus lo detectan a propósito.
+
+Esto **no sustituye** a la protección en tiempo real (Defender en Windows):
+analiza cuando tú se lo pides.

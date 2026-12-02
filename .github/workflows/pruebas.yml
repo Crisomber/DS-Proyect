@@ -91,8 +91,84 @@ jobs:
           if ($texto -ne "hola desde el disco original") { throw "el clon no contiene el archivo" }
           if ((Get-Disk -Number $env:DESTINO).PartitionStyle -ne "GPT") { throw "la tabla debería ser GPT" }
 
+  antivirus-linux-clamav:
+    # ClamAV con la base de firmas oficial, consola e interfaz gráfica.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar ClamAV y descargar firmas oficiales
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clamav clamav-freshclam xvfb imagemagick
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --stdout | tail -5
+          clamscan --version
+      - run: pip install pytest
+      - name: Pruebas con firmas reales
+        env:
+          ANTIVIRUS_FIRMAS_REALES: "1"
+        run: python -m pytest -v tests/test_antivirus.py
+      - name: Crear carpeta con archivo de prueba EICAR
+        run: |
+          mkdir -p ~/prueba/sub
+          for i in $(seq 1 50); do echo "limpio $i" > ~/prueba/doc_$i.txt; done
+          python -c "import os; open(os.path.expanduser('~/prueba/sub/premio.exe'),'w').write('X5O!P%@AP[4\\PZX54(P^)7CC)7}\$EICAR'+'-STANDARD-ANTIVIRUS-TEST-FILE!\$H+H*')"
+      - name: Consola
+        run: |
+          set +e
+          python antivirus.py analizar ~/prueba
+          test $? -eq 1
+      - name: Interfaz gráfica
+        run: xvfb-run -s "-screen 0 860x740x24" python tests/manejar_antivirus_gui.py ~/prueba capturas-av
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-antivirus-linux
+          path: capturas-av/
+
+  antivirus-windows-defender:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar carpeta con archivo de prueba EICAR
+        shell: pwsh
+        run: |
+          # Sin protección en tiempo real, para que Defender no borre el EICAR
+          # nada más crearlo y podamos probar el análisis bajo demanda.
+          Set-MpPreference -DisableRealtimeMonitoring $true
+          New-Item -ItemType Directory C:\prueba\sub -Force | Out-Null
+          1..50 | ForEach-Object { "limpio $_" | Set-Content "C:\prueba\doc_$_.txt" }
+          $e = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR' + '-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
+          [IO.File]::WriteAllText("C:\prueba\sub\premio.exe", $e)
+          Get-ChildItem C:\prueba\sub
+      - name: Motores disponibles
+        run: python antivirus.py motores
+      - name: Consola
+        shell: pwsh
+        run: |
+          python antivirus.py analizar C:\prueba --motor Defender
+          if ($LASTEXITCODE -ne 1) { throw "debería haber detectado el EICAR" }
+          exit 0
+      - name: Interfaz gráfica
+        run: |
+          pip install pillow
+          python tests/manejar_antivirus_gui.py C:\prueba capturas-av
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-antivirus-windows
+          path: capturas-av/
+
   ejecutable-windows:
-    needs: [pruebas, windows-discos-reales]
+    needs: [pruebas, windows-discos-reales, antivirus-windows-defender]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,10 +178,12 @@ jobs:
       - run: pip install pyinstaller
       - run: pyinstaller --onefile --uac-admin --console --name clonador clonador.py
       - run: pyinstaller --onefile --uac-admin --windowed --name ClonadorDiscos clonador_gui.py
+      - run: pyinstaller --onefile --windowed --name Antivirus antivirus_gui.py
       - run: dist\clonador.exe --help
       - uses: actions/upload-artifact@v4
         with:
           name: clonador-windows
           path: |
             dist/ClonadorDiscos.exe
+            dist/Antivirus.exe
             dist/clonador.exe
