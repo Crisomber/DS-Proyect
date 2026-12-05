@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Crisomber · Animaciones del personaje</title>
+  <!-- Demostración de todos los gestos del personaje, en bucle.
+       Sirve como referencia y para grabar los vídeos (tools/record-videos.js). -->
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/animations.css">
+  <link rel="stylesheet" href="../css/character.css">
+  <style>
+    .showcase .hero { left: 150px; bottom: 0; width: 720px; --fx-size: 130px; }
+    .showcase .side { position: absolute; left: 1000px; right: 120px; top: 50%; transform: translateY(-50%); text-align: center; }
+    .showcase .kicker { font-size: 30px; font-weight: 700; letter-spacing: .4em; text-transform: uppercase; color: var(--grey-2); }
+    .showcase .label { margin-top: 24px; font-size: 170px; min-height: 1em; }
+    .showcase .label.in { animation: tracking-in-contract .7s cubic-bezier(.215,.61,.355,1) both; }
+    .showcase .dots { display: flex; justify-content: center; gap: 14px; margin-top: 60px; }
+    .showcase .dots i { width: 16px; height: 16px; border: 2px solid var(--line); transition: background .3s; }
+    .showcase .dots i.on { background: var(--white); }
+  </style>
+</head>
+<body>
+<div class="stage h showcase" data-w="1920" data-h="1080">
+  <div class="bg"></div>
+  <div class="decor" data-stars="14" data-pixels="14" data-avoid="5,20,95,90"></div>
+  <div class="stripes stripes--tr"></div>
+  <div class="stripes stripes--bl"></div>
+  <div class="frame">
+    <i class="frame__notch"></i><i class="frame__tag"></i><i class="frame__bar"></i>
+    <div class="hero mascot" data-pose="neutral" data-poses="neutral,wave,sleep,surprised,think,thumbs"></div>
+  </div>
+  <div class="side">
+    <div class="kicker">Animaciones del personaje</div>
+    <h1 class="title label" id="label"></h1>
+    <div class="dots" id="dots"></div>
+  </div>
+</div>
+<script src="../js/config.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/character.js"></script>
+<script>
+(async () => {
+  const { mascot, ready, wait } = Crisomber;
+  const m = mascot(document.querySelector(".hero"));
+  const label = document.getElementById("label");
+  const dots = document.getElementById("dots");
+  const STEPS = [
+    ["Aparecer", async () => { await m.appear("bottom", { duration: 900 }); await wait(600); }],
+    ["Parpadear", async () => { await wait(400); m.blink(); await wait(900); m.blink(); await wait(250); m.blink(); await wait(900); }],
+    ["Saludar", async () => { await m.wave(); await wait(300); }],
+    ["Reír", async () => { await m.laugh(); await wait(300); }],
+    ["Sorprenderse", async () => { await m.surprise(); await wait(300); }],
+    ["Pensar", async () => { await m.think(); await wait(3200); m.setPose("neutral", true); await wait(400); }],
+    ["Dormirse", async () => { await m.sleep(); await wait(4200); m.setPose("neutral", true); await wait(400); }],
+    ["Celebrar", async () => { await m.celebrate(); await wait(300); }],
+    ["Reaccionar", async () => { await wait(300); await m.react(); await wait(400); await m.react(); await wait(700); }],
+    ["Desaparecer", async () => { await wait(300); await m.disappear("bottom", { duration: 600 }); await wait(900); }],
+  ];
+  STEPS.forEach(() => dots.appendChild(document.createElement("i")));
+  m.el.classList.add("is-hidden");
+  await ready;
+  await wait(400);
+  do {
+    for (const [i, [name, run]] of STEPS.entries()) {
+      label.textContent = name;
+      label.classList.remove("in"); void label.offsetWidth; label.classList.add("in");
+      [...dots.children].forEach((d, k) => d.classList.toggle("on", k <= i));
+      await run();
+    }
+    window.showcaseDone = true;
+  } while (!Crisomber.params.has("once"));
+})();
+</script>
+</body>
+</html>

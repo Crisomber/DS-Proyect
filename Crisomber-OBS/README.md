@@ -29,6 +29,8 @@ Crisomber-OBS/
 │   └── scenes.css           maquetación de cada escena
 ├── horizontal/              gameplay · starting-soon · just-chatting · brb · ending · pause · no-signal · alerts
 ├── vertical/                lo mismo en 1080×1920
+├── animations/              demostración en bucle de los gestos del personaje
+├── videos/                  todas las animaciones en MP4
 ├── transitions/
 │   ├── stinger/             transición en HTML (vista previa)
 │   ├── crisomber-stinger-1920x1080.webm   ← Stinger para OBS (con transparencia)
@@ -40,7 +42,8 @@ Crisomber-OBS/
 ├── tools/
 │   ├── build_assets.py      regenera las poses desde la lámina (Pillow)
 │   ├── capture.js           prueba todas las escenas y guarda capturas (Playwright)
-│   └── render-stinger.js    renderiza la transición a WebM con alfa (Playwright + ffmpeg)
+│   ├── render-stinger.js    renderiza la transición a WebM con alfa (Playwright + ffmpeg)
+│   └── record-videos.js     graba todas las animaciones en MP4 (Playwright + ffmpeg)
 └── previews/                capturas de verificación
 ```
 
@@ -249,6 +252,17 @@ Parámetros de URL: `?preview=1` (fondo de prueba), `?demo=1` (alertas en bucle)
 Browser Source) a su resolución real, lanza alertas de prueba, guarda capturas
 en `previews/` e informa de cualquier error de consola o archivo que falte.
 Última ejecución: 19/19 capturas sin errores.
+
+## Vídeos
+
+`videos/` contiene cada animación grabada en MP4 (H.264, 30 fps, resolución
+real): todas las escenas en horizontal y vertical, las alertas, la demostración
+de gestos del personaje (`personaje-animaciones.mp4`) y la transición sobre un
+cambio de escena (`h-transicion.mp4`, `v-transicion.mp4`). Los overlays se ven
+sobre un fondo de gameplay de prueba.
+
+Para regenerarlos después de cambiar algo: `node tools/record-videos.js`.
+La página `animations/index.html` muestra los gestos del personaje en bucle.
 
 ## Créditos
 
