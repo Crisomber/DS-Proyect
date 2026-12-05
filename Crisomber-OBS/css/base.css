@@ -1,0 +1,167 @@
+/* ==========================================================================
+   CRISOMBER · BASE
+   Tipografía, lienzo, colores y piezas decorativas comunes.
+   ========================================================================== */
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-style: normal; font-display: block; src: url("../assets/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-style: normal; font-display: block; src: url("../assets/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-style: italic; font-display: block; src: url("../assets/fonts/barlow-condensed-latin-700-italic.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 800; font-style: italic; font-display: block; src: url("../assets/fonts/barlow-condensed-latin-800-italic.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 900; font-style: italic; font-display: block; src: url("../assets/fonts/barlow-condensed-latin-900-italic.woff2") format("woff2"); }
+
+:root {
+  --white: #f5f5f5;
+  --grey-1: #cfcfcf;
+  --grey-2: #8d8d8d;
+  --grey-3: #3a3a3a;
+  --black: #050505;
+  --line: rgba(255, 255, 255, 0.88);
+  --line-soft: rgba(255, 255, 255, 0.28);
+  --font: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: transparent; /* transparencia real en OBS */
+  font-family: var(--font); color: var(--white);
+  -webkit-font-smoothing: antialiased; user-select: none;
+}
+img { display: block; }
+
+/* Lienzo de tamaño fijo; core.js lo escala a la ventana. */
+.stage {
+  position: absolute; left: 0; top: 0; overflow: hidden;
+  transform-origin: 0 0;
+}
+.stage.h { width: 1920px; height: 1080px; }
+.stage.v { width: 1080px; height: 1920px; }
+
+/* Arranque sin parpadeos: todo espera a fuentes + imágenes. */
+html:not(.is-ready) .stage { visibility: hidden; }
+html:not(.is-ready) .stage * { animation-play-state: paused !important; }
+
+/* ---- Fondo de escena completa ---- */
+.bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 2px 2px, rgba(255,255,255,.05) 1.1px, transparent 1.3px) 0 0 / 10px 10px,
+    radial-gradient(ellipse at 50% 42%, #161616 0%, #070707 62%, #020202 100%);
+}
+.backdrop, .backdrop svg { position: absolute; inset: 0; display: block; }
+
+/* ---- Decoración: estrellas y píxeles ---- */
+.decor { position: absolute; inset: 0; pointer-events: none; }
+.decor .star {
+  position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; color: var(--white);
+  transform: scale(var(--s, 1)); opacity: .2;
+  animation: twinkle var(--d, 4s) ease-in-out var(--delay, 0s) infinite;
+}
+.decor .star--big { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+.decor .star svg { width: 100%; height: 100%; display: block; }
+.decor .pixel {
+  position: absolute; background: var(--white); opacity: 0;
+  animation: pixel-fade var(--d, 8s) steps(6, end) var(--delay, 0s) infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: .15; transform: scale(calc(var(--s, 1) * .75)); }
+  50% { opacity: .95; transform: scale(var(--s, 1)); }
+}
+@keyframes pixel-fade { 0%, 100% { opacity: 0; } 50% { opacity: var(--o, .1); } }
+
+/* ---- Rayas diagonales de las esquinas (como en las láminas) ---- */
+.stripes {
+  position: absolute; width: 360px; height: 360px; pointer-events: none;
+  background: repeating-linear-gradient(-45deg,
+    rgba(255,255,255,.0) 0 30px, rgba(255,255,255,.55) 30px 52px,
+    rgba(255,255,255,.0) 52px 64px, rgba(255,255,255,.22) 64px 78px,
+    rgba(255,255,255,0) 78px 150px);
+}
+.stripes--tr { top: 0; right: 0; -webkit-mask: linear-gradient(225deg, #000 18%, transparent 46%); mask: linear-gradient(225deg, #000 18%, transparent 46%); }
+.stripes--bl { bottom: 0; left: 0; -webkit-mask: linear-gradient(45deg, #000 18%, transparent 46%); mask: linear-gradient(45deg, #000 18%, transparent 46%); }
+.stripes--br { bottom: 0; right: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,0) 0 30px, rgba(255,255,255,.55) 30px 52px, rgba(255,255,255,0) 52px 64px, rgba(255,255,255,.22) 64px 78px, rgba(255,255,255,0) 78px 150px); -webkit-mask: linear-gradient(315deg, #000 18%, transparent 46%); mask: linear-gradient(315deg, #000 18%, transparent 46%); }
+.stripes--tl { top: 0; left: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,0) 0 30px, rgba(255,255,255,.55) 30px 52px, rgba(255,255,255,0) 52px 64px, rgba(255,255,255,.22) 64px 78px, rgba(255,255,255,0) 78px 150px); -webkit-mask: linear-gradient(135deg, #000 18%, transparent 46%); mask: linear-gradient(135deg, #000 18%, transparent 46%); }
+
+/* ---- Marco minimalista con detalles geométricos ---- */
+.frame {
+  position: absolute; inset: 32px; border: 2px solid var(--line); border-radius: 12px;
+  overflow: hidden; pointer-events: none;
+}
+.frame__tag { /* ////  arriba a la derecha */
+  position: absolute; top: -2px; right: 56px; width: 92px; height: 16px;
+  background: repeating-linear-gradient(-60deg, var(--white) 0 7px, transparent 7px 16px);
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+}
+.frame__bar { /* tramo grueso inferior */
+  position: absolute; bottom: -2px; left: 50%; width: 34%; height: 7px; transform: translateX(-50%);
+  background: var(--white); clip-path: polygon(2% 0, 98% 0, 100% 100%, 0 100%);
+}
+.frame__notch { /* tramo grueso superior izquierdo */
+  position: absolute; top: -2px; left: 40px; width: 220px; height: 6px; background: var(--white);
+  clip-path: polygon(0 0, 100% 0, 97% 100%, 3% 100%);
+}
+
+/* ---- Tipografía ---- */
+.logo {
+  position: relative; display: inline-block;
+  font-weight: 800; font-style: italic; letter-spacing: -.01em; line-height: .9;
+  text-shadow: 0 4px 0 rgba(0,0,0,.6);
+}
+.logo::after { /* subrayado tipo trazo */
+  content: ""; position: absolute; left: 4%; right: 6%; bottom: -.16em; height: .13em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M2 16 Q150 -4 298 6 Q150 6 2 16Z' fill='%23f5f5f5'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.logo__star { position: absolute; right: -.62em; top: -.08em; width: .5em; height: .5em; color: var(--white); }
+.logo__star svg { width: 100%; height: 100%; display: block; }
+
+.title {
+  margin: 0; font-weight: 800; font-style: italic; text-transform: uppercase;
+  line-height: .92; letter-spacing: .005em; text-shadow: 0 5px 0 rgba(0,0,0,.55);
+}
+.title--line { position: relative; display: inline-block; }
+.title--line::after {
+  content: ""; position: absolute; left: 10%; right: 10%; bottom: -.22em; height: .09em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M2 16 Q150 -4 298 6 Q150 6 2 16Z' fill='%23f5f5f5'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.subtitle {
+  margin: 0; font-weight: 600; text-transform: uppercase; letter-spacing: .32em; color: var(--grey-1);
+}
+.counter { font-weight: 800; font-style: italic; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+
+.socials { display: flex; gap: 34px; margin: 0; padding: 0; list-style: none; }
+.socials li { display: flex; align-items: baseline; gap: 10px; font-size: 30px; font-weight: 700; }
+.socials b { font-weight: 600; text-transform: uppercase; letter-spacing: .22em; font-size: 20px; color: var(--grey-2); }
+
+/* Mensaje rotativo */
+.swap-out { animation: swap-out .38s ease-in both; }
+.swap-in { animation: swap-in .5s var(--ease-out) both; }
+@keyframes swap-out { to { opacity: 0; transform: translateY(-12px); } }
+@keyframes swap-in { from { opacity: 0; transform: translateY(12px); } }
+
+/* ---- Recortes transparentes (cámara / gameplay / chat) ---- */
+.hole { position: absolute; border-radius: 10px; }
+.hole::before { /* borde fino alrededor del recorte */
+  content: ""; position: absolute; inset: -6px; border: 2px solid var(--line); border-radius: 14px;
+}
+.hole__label {
+  position: absolute; left: 18px; top: -15px; padding: 0 10px; background: #0a0a0a;
+  font-size: 22px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase;
+}
+.hole__hint { display: none; position: absolute; inset: 0; place-items: center; font-size: 34px; letter-spacing: .3em; color: var(--grey-2); text-transform: uppercase; border: 2px dashed var(--grey-3); border-radius: inherit; }
+.show-holes .hole__hint, .is-preview .hole__hint { display: grid; }
+
+/* ---- Vista previa: imagen de "juego" falsa detrás del overlay ---- */
+.is-preview body {
+  background:
+    linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,.35)),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, transparent 1px 120px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 120px),
+    linear-gradient(160deg, #4f6f8f 0%, #8aa77a 48%, #6b5a45 100%);
+}
+
+/* ---- Guías de zonas seguras de TikTok / Reels / Shorts (?guides=1) ---- */
+.guides { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 99; }
+.show-guides .guides { display: block; }
+.guides i { position: absolute; background: rgba(255, 0, 80, .22); outline: 2px dashed rgba(255, 0, 80, .8); }
+.guides span { position: absolute; font: 700 22px var(--font); color: #ff3b7a; letter-spacing: .1em; text-transform: uppercase; }

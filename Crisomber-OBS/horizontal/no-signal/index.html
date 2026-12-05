@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>Crisomber · Sin señal (horizontal)</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/character.css">
+  <link rel="stylesheet" href="../../css/scenes.css">
+</head>
+<body>
+<div class="stage h scene scene--full scene--no-signal" data-w="1920" data-h="1080">
+  <div class="bg"></div>
+  <div class="decor" data-stars="16" data-pixels="18" data-avoid="47,20,95,82"></div>
+  <div class="stripes stripes--tr"></div>
+  <div class="stripes stripes--bl"></div>
+  <div class="noise"></div>
+  <div class="frame">
+    <i class="frame__notch"></i><i class="frame__tag"></i><i class="frame__bar"></i>
+    <div class="hero mascot" data-pose="surprised" data-poses="surprised" data-remote></div>
+  </div>
+  <div class="copy">
+      <div class="warn-icon a-flicker-in" style="--delay:.2s"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 2 20.5h20L12 3Z"/><path fill="currentColor" d="M11 9h2l-.3 6.5h-1.4L11 9Zm1 8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></svg></div>
+      <h1 class="title glitch a-flicker-in" style="--delay:.5s" data-text="scenes.no-signal.title"></h1>
+      <p class="subtitle a-fade-in" style="--delay:1.4s" data-text="scenes.no-signal.subtitle"></p>
+  </div>
+</div>
+<script src="../../js/config.js"></script>
+<script src="../../js/icons.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/character.js"></script>
+<script>
+(async () => {
+  const { CFG, mascot, ready } = Crisomber;
+  const m = mascot(document.querySelector(".hero"));
+  m.el.classList.add("is-hidden");
+  await ready;
+  await m.appear("bottom", { duration: 800 });
+  setInterval(() => m.react(), 7000);
+})();
+</script>
+</body>
+</html>

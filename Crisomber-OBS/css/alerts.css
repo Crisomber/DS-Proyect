@@ -1,0 +1,82 @@
+/* ==========================================================================
+   CRISOMBER · ALERTAS
+   ========================================================================== */
+.alerts { position: absolute; pointer-events: none; }
+
+/* ---------- Horizontal: píldora pequeña ---------- */
+.alerts[data-orientation="h"] { width: 520px; height: 96px; }
+.alert--h {
+  position: absolute; right: 0; bottom: 0; height: 88px; min-width: 330px; max-width: 520px;
+  display: flex; align-items: center; gap: 16px; padding: 0 22px 0 16px;
+  background: rgba(8, 8, 8, .93); border: 2px solid var(--line); border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35); overflow: hidden; opacity: 0;
+}
+.alert--h::before { /* //// detalle */
+  content: ""; position: absolute; top: -2px; right: 26px; width: 54px; height: 9px;
+  background: repeating-linear-gradient(-60deg, var(--white) 0 5px, transparent 5px 11px);
+}
+.alert--h.is-in { animation: alert-h-in .6s var(--ease-back) both; }
+.alert--h.is-out { animation: slide-out-right .5s ease-in both; }
+@keyframes alert-h-in {
+  0% { opacity: 0; transform: translateX(70px) scale(.92); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+.alert--h .alert__icon { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 12px; background: var(--white); color: #080808; }
+.alert--h .alert__icon svg { width: 30px; height: 30px; }
+.alert--h.is-in .alert__icon { animation: heartbeat 1.3s ease-in-out .5s both; }
+.alert--h .alert__body { min-width: 0; line-height: 1; }
+.alert--h .alert__title { font-size: 19px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--grey-1); white-space: nowrap; }
+.alert--h .alert__name { margin-top: 6px; font-size: 38px; font-weight: 800; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alert--h.is-in .alert__name { animation: tracking-in-contract .8s cubic-bezier(.215,.61,.355,1) .25s both; }
+.alert--h .alert__peek { position: relative; flex: none; width: 92px; margin: 0 -10px 0 auto; align-self: flex-end; }
+
+/* ---------- Vertical: tarjeta con personaje ---------- */
+.alerts[data-orientation="v"] { width: 1000px; height: 360px; }
+.alert--v { position: absolute; inset: 0; }
+.alert--v .alert__card {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 250px; overflow: hidden;
+  background: rgba(8, 8, 8, .95); border: 2px solid var(--line); border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.45); transform: scaleX(0); transform-origin: 0 50%;
+}
+.alert--v.is-in .alert__card { animation: scale-in-hor-left .55s cubic-bezier(.25,.46,.45,.94) both; }
+.alert--v.is-out { animation: alert-v-out .55s ease-in both; }
+@keyframes alert-v-out { to { opacity: 0; transform: translateY(30px); } }
+.alert--v .alert__stripes {
+  position: absolute; right: 0; top: 0; width: 260px; height: 250px;
+  background: repeating-linear-gradient(-45deg, rgba(255,255,255,0) 0 22px, rgba(255,255,255,.5) 22px 38px, rgba(255,255,255,0) 38px 48px, rgba(255,255,255,.2) 48px 58px, rgba(255,255,255,0) 58px 120px);
+  -webkit-mask: linear-gradient(225deg, #000 10%, transparent 50%); mask: linear-gradient(225deg, #000 10%, transparent 50%);
+}
+.alert__corner { position: absolute; width: 46px; height: 46px; border: 0 solid var(--white); }
+.alert__corner--tl { left: 12px; top: 12px; border-width: 4px 0 0 4px; border-radius: 8px 0 0 0; }
+.alert__corner--br { right: 12px; bottom: 12px; border-width: 0 4px 4px 0; border-radius: 0 0 8px 0; }
+.alert--v .alert__body {
+  position: absolute; left: 350px; right: 40px; top: 50%; transform: translateY(-50%); line-height: 1; opacity: 0;
+}
+.alert--v.show-text .alert__body { opacity: 1; }
+.alert--v .alert__title {
+  display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 700; letter-spacing: .2em;
+  text-transform: uppercase; color: var(--grey-1);
+}
+.alert--v.show-text .alert__title { animation: slide-in-left .55s cubic-bezier(.25,.46,.45,.94) both; }
+.alert--v .alert__icon { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 11px; background: var(--white); color: #080808; }
+.alert--v .alert__icon svg { width: 28px; height: 28px; }
+.alert--v.show-text .alert__icon { animation: heartbeat 1.3s ease-in-out .7s both; }
+.alert--v .alert__name {
+  margin-top: 14px; font-size: 92px; font-weight: 800; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 5px 0 rgba(0,0,0,.6);
+}
+.alert--v.show-text .alert__name { animation: tracking-in-contract .9s cubic-bezier(.215,.61,.355,1) .12s both; }
+.alert--v .alert__message { margin-top: 12px; font-size: 32px; font-weight: 600; color: var(--grey-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alert--v.show-text .alert__message { animation: fade-in .6s ease-out .6s both; }
+.alert--v .alert__mascot { left: 18px; bottom: 2px; width: 320px; --fx-size: 70px; }
+.alert--v .alert__burst { position: absolute; inset: 0; pointer-events: none; }
+.alert--v .alert__burst i {
+  position: absolute; width: 30px; height: 30px; color: var(--white); opacity: 0;
+  left: calc(36% + var(--i) * 11%); top: calc(14% + (var(--i) * 37 % 3) * 8%);
+}
+.alert--v .alert__burst i:nth-child(odd) { top: 18%; }
+.alert--v .alert__burst i:nth-child(even) { top: 6%; width: 22px; height: 22px; }
+.alert--v .alert__burst svg { width: 100%; height: 100%; display: block; }
+.alert--v.show-text .alert__burst i { animation: twinkle-once 1.4s ease-out calc(.3s + var(--i) * .09s) both; }
+@keyframes twinkle-once { 0% { opacity: 0; transform: scale(.2) rotate(0); } 40% { opacity: 1; transform: scale(1) rotate(45deg); } 100% { opacity: 0; transform: scale(.6) rotate(90deg); } }

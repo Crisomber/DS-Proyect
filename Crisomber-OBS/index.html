@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crisomber · Panel OBS</title>
+  <link rel="stylesheet" href="css/base.css">
+  <style>
+    html, body { overflow: auto; background: #0a0a0a; }
+    body { padding: 32px 40px 60px; max-width: 1500px; margin: 0 auto; user-select: auto; }
+    h1 { margin: 0 0 4px; font: italic 800 56px var(--font); }
+    h2 { margin: 36px 0 14px; font: 700 20px var(--font); letter-spacing: .3em; text-transform: uppercase; color: var(--grey-1); }
+    p.lead { margin: 0; color: var(--grey-2); font: 600 20px var(--font); letter-spacing: .04em; }
+    .note { margin-top: 12px; padding: 12px 16px; border: 1px dashed var(--grey-3); border-radius: 10px; color: var(--grey-1); font: 600 17px/1.4 var(--font); letter-spacing: .02em; }
+    .note code { color: var(--white); }
+    .grid { display: grid; grid-template-columns: 380px 1fr; gap: 28px; align-items: start; }
+    .list { display: flex; flex-direction: column; gap: 6px; }
+    .list button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; text-align: left; }
+    .list button small { color: var(--grey-2); font-size: 15px; letter-spacing: .14em; }
+    .list button.on { background: var(--white); color: #0a0a0a; }
+    .list button.on small { color: #444; }
+    .group { margin: 10px 0 2px; font: 700 15px var(--font); letter-spacing: .3em; color: var(--grey-2); text-transform: uppercase; }
+    button {
+      font: 700 19px var(--font); letter-spacing: .06em; color: var(--white); background: #141414;
+      border: 1.5px solid var(--grey-3); border-radius: 10px; padding: 10px 16px; cursor: pointer;
+    }
+    button:hover { border-color: var(--white); }
+    .viewer { position: sticky; top: 20px; }
+    .frame-wrap { position: relative; background: #1a1a1a; border: 2px solid var(--line); border-radius: 12px; overflow: hidden;
+      background-image: linear-gradient(45deg, #222 25%, transparent 25%, transparent 75%, #222 75%), linear-gradient(45deg, #222 25%, transparent 25%, transparent 75%, #222 75%);
+      background-size: 24px 24px; background-position: 0 0, 12px 12px; }
+    .frame-wrap.h { aspect-ratio: 16 / 9; }
+    .frame-wrap.v { aspect-ratio: 9 / 16; height: 78vh; margin: 0 auto; }
+    .frame-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .url { display: flex; gap: 8px; margin-top: 10px; }
+    .url input { flex: 1; font: 600 16px ui-monospace, monospace; color: var(--white); background: #111; border: 1.5px solid var(--grey-3); border-radius: 8px; padding: 8px 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .toggles { display: flex; gap: 18px; margin-top: 10px; font: 600 17px var(--font); color: var(--grey-1); letter-spacing: .06em; }
+  </style>
+</head>
+<body>
+  <h1>Crisomber · Panel OBS</h1>
+  <p class="lead">Vista previa de escenas, URL para OBS y pruebas de alertas y gestos del personaje.</p>
+  <div class="note">
+    Los botones de prueba llegan a las fuentes de OBS si el proyecto se sirve por HTTP:
+    <code>python3 -m http.server 8080</code> dentro de esta carpeta y abre
+    <code>http://localhost:8080/</code>; en OBS usa también las URL <code>http://localhost:8080/…</code>.
+    Con archivos locales: usa la vista previa de abajo, <code>?demo=1</code> o las teclas 1–5 desde OBS → Interactuar.
+  </div>
+
+  <div class="grid">
+    <div>
+      <h2>Escenas</h2>
+      <div class="list" id="list"></div>
+    </div>
+    <div class="viewer">
+      <h2 id="viewer-title">Vista previa</h2>
+      <div class="frame-wrap h" id="wrap"><iframe id="frame" title="Vista previa"></iframe></div>
+      <div class="toggles">
+        <label><input type="checkbox" id="opt-preview" checked> Fondo de prueba</label>
+        <label><input type="checkbox" id="opt-guides"> Zonas seguras (vertical)</label>
+        <label><input type="checkbox" id="opt-demo"> Alertas en bucle</label>
+      </div>
+      <div class="url"><input id="url" readonly><button id="copy">Copiar URL para OBS</button></div>
+
+      <h2>Probar alertas</h2>
+      <div class="row" id="alerts"></div>
+      <h2>Gestos del personaje</h2>
+      <div class="row" id="gestures"></div>
+    </div>
+  </div>
+
+<script src="js/config.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/core.js"></script>
+<script>
+  const SCENES = [
+    ["Horizontal 1920×1080", [
+      ["horizontal/gameplay", "Gameplay", "overlay"],
+      ["horizontal/starting-soon", "Starting Soon", "escena"],
+      ["horizontal/just-chatting", "Just Chatting", "huecos"],
+      ["horizontal/brb", "BRB · Regreso pronto", "escena"],
+      ["horizontal/ending", "Ending · Gracias por ver", "escena"],
+      ["horizontal/pause", "Pausa", "escena"],
+      ["horizontal/no-signal", "Sin señal", "escena"],
+      ["horizontal/alerts", "Sólo alertas", "overlay"],
+    ]],
+    ["Vertical 1080×1920", [
+      ["vertical/gameplay", "Gameplay", "huecos"],
+      ["vertical/starting-soon", "Starting Soon", "escena"],
+      ["vertical/just-chatting", "Just Chatting", "huecos"],
+      ["vertical/brb", "BRB · Regreso pronto", "escena"],
+      ["vertical/ending", "Ending · Gracias por ver", "escena"],
+      ["vertical/pause", "Pausa", "escena"],
+      ["vertical/no-signal", "Sin señal", "escena"],
+      ["vertical/alerts", "Sólo alertas", "overlay"],
+    ]],
+    ["Transición", [
+      ["transitions/stinger", "Stinger (vista previa)", "1,6 s"],
+    ]],
+  ];
+  const list = document.getElementById("list");
+  const frame = document.getElementById("frame");
+  const wrap = document.getElementById("wrap");
+  const urlBox = document.getElementById("url");
+  let current = SCENES[0][1][0];
+
+  function base() { return location.href.replace(/[^/]*([?#].*)?$/, ""); }
+  function load() {
+    const [path, name] = current;
+    const v = path.startsWith("vertical");
+    const q = new URLSearchParams();
+    if (document.getElementById("opt-preview").checked && !path.startsWith("transitions")) q.set("preview", "1");
+    if (document.getElementById("opt-guides").checked && v) q.set("guides", "1");
+    if (document.getElementById("opt-demo").checked) q.set("demo", "1");
+    if (path.startsWith("transitions")) q.set("loop", "1");
+    wrap.className = "frame-wrap " + (v ? "v" : "h");
+    frame.src = path + "/index.html" + (q.toString() ? "?" + q : "");
+    urlBox.value = base() + path + "/index.html";
+    document.getElementById("viewer-title").textContent = name;
+    list.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.path === path));
+  }
+  SCENES.forEach(([group, items]) => {
+    const g = document.createElement("div"); g.className = "group"; g.textContent = group; list.appendChild(g);
+    items.forEach((it) => {
+      const b = document.createElement("button");
+      b.dataset.path = it[0];
+      b.innerHTML = `<span>${it[1]}</span><small>${it[2]}</small>`;
+      b.onclick = () => { current = it; load(); };
+      list.appendChild(b);
+    });
+  });
+  ["opt-preview", "opt-guides", "opt-demo"].forEach((id) => (document.getElementById(id).onchange = load));
+  document.getElementById("copy").onclick = () => { urlBox.select(); navigator.clipboard?.writeText(urlBox.value); };
+
+  // Envía a: la vista previa (directo, si el navegador lo permite) + todas las fuentes (BroadcastChannel).
+  function send(msg) {
+    Crisomber.emit(msg); // por http llega también a la vista previa
+    if (location.protocol === "file:") {
+      try { frame.contentWindow.Crisomber.emit(msg); } catch (_) { /* el navegador bloquea el iframe en file:// */ }
+    }
+  }
+  const T = Crisomber.CFG.alerts.types;
+  const amounts = { donation: "5,00 €", cheer: "500" };
+  Object.keys(T).forEach((type) => {
+    const b = document.createElement("button");
+    b.innerHTML = T[type].title;
+    b.onclick = () => send({ event: "alert", type, name: Crisomber.demoName(), amount: amounts[type], message: type === "donation" ? "¡Vamos Crisomber!" : "" });
+    document.getElementById("alerts").appendChild(b);
+  });
+  [["wave", "Saludar"], ["laugh", "Reír"], ["surprise", "Sorprenderse"], ["think", "Pensar"], ["sleep", "Dormirse"],
+   ["celebrate", "Celebrar"], ["react", "Reaccionar"], ["blink", "Parpadear"], ["disappear", "Desaparecer"], ["appear", "Aparecer"]]
+    .forEach(([action, label]) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = () => send({ event: "mascot", action });
+      document.getElementById("gestures").appendChild(b);
+    });
+  load();
+</script>
+</body>
+</html>

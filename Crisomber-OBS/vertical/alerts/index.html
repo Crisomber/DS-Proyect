@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1080, initial-scale=1">
+  <title>Crisomber · Alertas (vertical)</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/character.css">
+  <link rel="stylesheet" href="../../css/alerts.css">
+  <link rel="stylesheet" href="../../css/scenes.css">
+</head>
+<body>
+<div class="stage v scene--alerts-v" data-w="1080" data-h="1920">
+  <div class="alerts" data-orientation="v"></div>
+  <!-- Zonas de interfaz de TikTok / Reels / Shorts: añade ?guides=1 a la URL para verlas -->
+  <div class="guides">
+    <i style="left:0;top:0;width:1080px;height:130px"></i><span style="left:20px;top:90px">UI superior</span>
+    <i style="left:0;top:1500px;width:1080px;height:420px"></i><span style="left:20px;top:1510px">Descripción / UI inferior</span>
+    <i style="left:950px;top:820px;width:130px;height:680px"></i><span style="left:850px;top:780px">Botones</span>
+  </div>
+</div>
+<script src="../../js/config.js"></script>
+<script src="../../js/icons.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/character.js"></script>
+<script src="../../js/alerts.js"></script>
+<script>
+Crisomber.initAlerts(document.querySelector(".alerts"));
+</script>
+</body>
+</html>

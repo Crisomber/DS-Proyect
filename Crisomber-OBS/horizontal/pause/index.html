@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>Crisomber · Pausa (horizontal)</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/character.css">
+  <link rel="stylesheet" href="../../css/scenes.css">
+</head>
+<body>
+<div class="stage h scene scene--full scene--pause" data-w="1920" data-h="1080">
+  <div class="bg"></div>
+  <div class="decor" data-stars="16" data-pixels="18" data-avoid="47,20,95,82"></div>
+  <div class="stripes stripes--tr"></div>
+  <div class="stripes stripes--bl"></div>
+  <div class="frame">
+    <i class="frame__notch"></i><i class="frame__tag"></i><i class="frame__bar"></i>
+    <div class="hero mascot" data-pose="think" data-poses="think,neutral" data-remote></div>
+  </div>
+  <div class="copy">
+      <h1 class="title title--line a-tracking-in-contract" style="--delay:.4s" data-text="scenes.pause.title"></h1>
+      <p class="subtitle a-fade-in" style="--delay:1s" data-text="scenes.pause.subtitle"></p>
+  </div>
+</div>
+<script src="../../js/config.js"></script>
+<script src="../../js/icons.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/character.js"></script>
+<script>
+(async () => {
+  const { CFG, mascot, ready } = Crisomber;
+  const m = mascot(document.querySelector(".hero"));
+  m.el.classList.add("is-hidden");
+  await ready;
+  m.appear("bottom", { duration: 900 });
+})();
+</script>
+</body>
+</html>

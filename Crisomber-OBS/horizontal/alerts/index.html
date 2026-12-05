@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>Crisomber · Alertas (horizontal)</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/character.css">
+  <link rel="stylesheet" href="../../css/alerts.css">
+  <link rel="stylesheet" href="../../css/scenes.css">
+</head>
+<body>
+<div class="stage h scene--alerts-h" data-w="1920" data-h="1080">
+  <!-- Fuente sólo de alertas para escenas que no usan el overlay de gameplay
+       (el overlay de gameplay ya incluye sus propias alertas). -->
+  <div class="alerts" data-orientation="h"></div>
+</div>
+<script src="../../js/config.js"></script>
+<script src="../../js/icons.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/character.js"></script>
+<script src="../../js/alerts.js"></script>
+<script>
+Crisomber.initAlerts(document.querySelector(".alerts"));
+</script>
+</body>
+</html>

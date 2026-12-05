@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>Crisomber · Gameplay (horizontal)</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/character.css">
+  <link rel="stylesheet" href="../../css/alerts.css">
+  <link rel="stylesheet" href="../../css/scenes.css">
+</head>
+<body>
+<div class="stage h scene--gameplay" data-w="1920" data-h="1080">
+  <!-- Overlay transparente: el gameplay ocupa toda la pantalla.
+       Único elemento permanente: el pequeño Crisomber en una esquina. -->
+  <div class="corner" id="corner">
+    <div class="corner__mascot mascot" data-pose="peek" data-remote></div>
+    <i class="corner__line"></i>
+    <i class="corner__star"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 0c.6 6.4 5.6 11.4 12 12-6.4.6-11.4 5.6-12 12-.6-6.4-5.6-11.4-12-12C6.4 11.4 11.4 6.4 12 0Z"/></svg></i>
+  </div>
+  <!-- Las alertas salen junto al personaje (pequeñas y discretas). -->
+  <div class="alerts" data-orientation="h"></div>
+</div>
+<script src="../../js/config.js"></script>
+<script src="../../js/icons.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/character.js"></script>
+<script src="../../js/alerts.js"></script>
+<script>
+(async () => {
+  const { CFG, mascot, initAlerts, ready } = Crisomber;
+  const G = CFG.gameplay;
+  const stage = document.querySelector(".stage");
+  const corner = document.getElementById("corner");
+  const side = G.corner === "bottom-left" ? "bl" : "br";
+  stage.classList.add("is-" + side);
+  corner.classList.add("corner--" + side);
+  corner.style.width = G.mascotWidth + "px";
+  corner.style.marginBottom = G.margin + "px";
+  stage.style.setProperty("--corner-w", G.mascotWidth + "px");
+  const m = mascot(corner.querySelector(".mascot"));
+  m.el.classList.add("is-hidden");
+  initAlerts(document.querySelector(".alerts"), { reactor: m });
+  await ready;
+  await Crisomber.wait(300);
+  m.appear("bottom");
+})();
+</script>
+</body>
+</html>

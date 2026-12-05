@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Crisomber · Transición (stinger)</title>
+  <!--
+    Transición entre escenas. Duración 1,6 s · punto de corte 700 ms
+    (en ese instante la pantalla está totalmente cubierta).
+
+    · Vista previa:  index.html?loop=1   (vertical: ?v=1&loop=1)
+    · OBS: usa los vídeos con transparencia ya renderizados:
+        transitions/crisomber-stinger-1920x1080.webm
+        transitions/crisomber-stinger-1080x1920.webm
+      (se regeneran con: node tools/render-stinger.js)
+  -->
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/character.css">
+  <style>
+    :root { --dur: 1600ms; }
+    .stinger { position: absolute; inset: 0; overflow: hidden; }
+    .band {
+      position: absolute; top: -10%; bottom: -10%; left: -30%; width: 160%;
+      transform: translateX(110%) skewX(-18deg);
+      animation: band var(--dur) cubic-bezier(.77,0,.18,1) both;
+    }
+    .band--1 { background: var(--grey-2); animation-delay: 0ms; }
+    .band--2 { background: var(--white); animation-delay: 70ms; }
+    .band--3 {
+      animation-delay: 140ms;
+      background:
+        radial-gradient(circle at 2px 2px, rgba(255,255,255,.06) 1.1px, transparent 1.3px) 0 0 / 10px 10px,
+        radial-gradient(ellipse at 50% 45%, #171717, #050505 70%);
+    }
+    /* Entra hasta cubrir (40 %), espera y sale por la izquierda. */
+    @keyframes band {
+      0% { transform: translateX(110%) skewX(-18deg); }
+      38% { transform: translateX(0) skewX(-18deg); }
+      58% { transform: translateX(0) skewX(-18deg); }
+      100% { transform: translateX(-125%) skewX(-18deg); }
+    }
+    .center {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      animation: center var(--dur) linear both;
+    }
+    .center .mascot { position: relative; width: 300px; }
+    .center .logo { font-size: 130px; }
+    .v .center .logo { font-size: 120px; }
+    @keyframes center {
+      0%, 22% { opacity: 0; transform: translate(-50%, -50%) scale(.82); }
+      34% { opacity: 1; transform: translate(-50%, -50%) scale(1.03); }
+      40%, 58% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      70%, 100% { opacity: 0; transform: translate(-60%, -50%) scale(1); }
+    }
+    .stars i { position: absolute; width: 40px; height: 40px; color: var(--white); opacity: 0; animation: st var(--dur) linear both; }
+    .stars svg { width: 100%; height: 100%; display: block; }
+    @keyframes st { 0%, 28% { opacity: 0; transform: scale(.2) rotate(0); } 40% { opacity: 1; transform: scale(1) rotate(45deg); } 58% { opacity: 1; } 68%, 100% { opacity: 0; transform: scale(.4) rotate(90deg); } }
+    .lines { position: absolute; inset: 0; animation: center-lines var(--dur) linear both; }
+    .lines i { position: absolute; height: 4px; background: var(--white); border-radius: 2px; }
+    @keyframes center-lines { 0%, 26% { opacity: 0; } 36%, 58% { opacity: 1; } 66%, 100% { opacity: 0; } }
+  </style>
+</head>
+<body>
+<div class="stage h" data-w="1920" data-h="1080" id="stage">
+  <div class="stinger">
+    <div class="band band--1"></div>
+    <div class="band band--2"></div>
+    <div class="band band--3"></div>
+    <div class="lines"><i style="left:8%;top:22%;width:18%"></i><i style="right:8%;bottom:22%;width:18%"></i><i style="left:12%;top:24.5%;width:7%"></i><i style="right:12%;bottom:24.5%;width:7%"></i></div>
+    <div class="stars" id="stars"></div>
+    <div class="center">
+      <div class="mascot" data-pose="peek" data-idle="off" data-blink="off"></div>
+      <div class="logo"><span data-text="channel.name"></span></div>
+    </div>
+  </div>
+</div>
+<script src="../../js/config.js"></script>
+<script src="../../js/icons.js"></script>
+<script>
+  // Orientación antes de iniciar el núcleo.
+  if (new URLSearchParams(location.search).has("v")) {
+    const s = document.getElementById("stage");
+    s.className = "stage v"; s.dataset.w = 1080; s.dataset.h = 1920;
+  }
+</script>
+<script src="../../js/core.js"></script>
+<script src="../../js/character.js"></script>
+<script>
+  const stars = document.getElementById("stars");
+  [[30, 32, 0], [68, 30, 60], [24, 66, 120], [74, 70, 40], [50, 18, 90]].forEach(([x, y, d]) => {
+    const i = document.createElement("i");
+    i.innerHTML = CRISOMBER_ICONS.sparkle;
+    i.style.cssText = `left:${x}%;top:${y}%;animation-delay:${d}ms`;
+    stars.appendChild(i);
+  });
+  // ?loop=1 → repetir para previsualizar.
+  if (Crisomber.params.has("loop")) {
+    setInterval(() => document.getAnimations().forEach((a) => { a.currentTime = 0; a.play(); }), 2600);
+  }
+</script>
+</body>
+</html>

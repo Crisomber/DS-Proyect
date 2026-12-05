@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1080, initial-scale=1">
+  <title>Crisomber · Gameplay (vertical)</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/character.css">
+  <link rel="stylesheet" href="../../css/alerts.css">
+  <link rel="stylesheet" href="../../css/scenes.css">
+</head>
+<body>
+<div class="stage v scene scene--gameplay-v" data-w="1080" data-h="1920">
+  <!-- Fondo opaco con huecos: pon la captura del juego y el chat DEBAJO
+       de esta fuente, alineados con los huecos (?edit=1 los marca). -->
+  <div class="backdrop"></div>
+  <div class="decor" data-stars="10" data-pixels="10" data-avoid="0,6,100,46"></div>
+  <div class="head">
+    <div class="logo"><span data-text="channel.name"></span></div>
+    <div class="live" data-text="scenes.gameplay.tag"></div>
+  </div>
+  <div class="hole game"><div class="hole__hint">Gameplay</div></div>
+  <div class="strip"><b data-text="channel.handle"></b><span>Gameplay</span></div>
+  <div class="side-panel">
+    <div class="stripes stripes--tr"></div>
+    <div class="side-mascot mascot" data-pose="neutral" data-poses="neutral,wave,thumbs,surprised,think" data-remote></div>
+  </div>
+  <div class="hole chat"><span class="hole__label">Chat</span><div class="hole__hint">Chat</div></div>
+  <div class="alerts" data-orientation="v"></div>
+  <!-- Zonas de interfaz de TikTok / Reels / Shorts: añade ?guides=1 a la URL para verlas -->
+  <div class="guides">
+    <i style="left:0;top:0;width:1080px;height:130px"></i><span style="left:20px;top:90px">UI superior</span>
+    <i style="left:0;top:1500px;width:1080px;height:420px"></i><span style="left:20px;top:1510px">Descripción / UI inferior</span>
+    <i style="left:950px;top:820px;width:130px;height:680px"></i><span style="left:850px;top:780px">Botones</span>
+  </div>
+</div>
+<script src="../../js/config.js"></script>
+<script src="../../js/icons.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/character.js"></script>
+<script src="../../js/alerts.js"></script>
+<script>
+(async () => {
+  const { mascot, initAlerts, ready, wait } = Crisomber;
+  const m = mascot(document.querySelector(".side-mascot"));
+  m.el.classList.add("is-hidden");
+  initAlerts(document.querySelector(".alerts"), { reactor: m, swap: true });
+  await ready;
+  await m.appear("bottom");
+  m.wave();
+  // Pequeños gestos espaciados para dar vida sin distraer.
+  const idle = ["think", "laugh", "wave"];
+  let i = 0;
+  setInterval(async () => {
+    if (document.querySelector(".alert")) return;
+    const g = idle[i++ % idle.length];
+    if (g !== "think") return m.do(g);
+    await m.think();
+    await wait(4500);
+    if (m.current === "think") m.setPose("neutral", true);
+  }, 25000);
+})();
+</script>
+</body>
+</html>

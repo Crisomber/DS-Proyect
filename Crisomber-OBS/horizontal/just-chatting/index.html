@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>Crisomber · Just Chatting (horizontal)</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/character.css">
+  <link rel="stylesheet" href="../../css/scenes.css">
+</head>
+<body>
+<div class="stage h scene scene--chatting" data-w="1920" data-h="1080">
+  <!-- Fondo opaco con huecos transparentes: coloca la cámara y el chat
+       DEBAJO de esta fuente en OBS, alineados con los huecos. ?edit=1 los marca. -->
+  <div class="backdrop"></div>
+  <div class="decor" data-stars="10" data-pixels="8" data-avoid="2,2,98,80"></div>
+  <div class="hole cam"><div class="hole__hint">Cámara</div></div>
+  <div class="side">
+    <h1 class="title title--line a-tracking-in-contract" style="--delay:.4s" data-text="scenes.just-chatting.title"></h1>
+    <p class="subtitle a-fade-in" style="--delay:1s" data-text="scenes.just-chatting.subtitle"></p>
+  </div>
+  <div class="hole chat"><span class="hole__label">Chat</span><div class="hole__hint">Chat</div></div>
+  <div class="bottom-row">
+    <div class="mini-panel"><div class="side-mascot mascot" data-pose="neutral" data-poses="neutral,wave" data-remote></div></div>
+    <div class="brand a-slide-in-left" style="--delay:.6s">
+      <div class="logo logo--sm"><span data-text="channel.name"></span><i class="logo__star"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 0c.6 6.4 5.6 11.4 12 12-6.4.6-11.4 5.6-12 12-.6-6.4-5.6-11.4-12-12C6.4 11.4 11.4 6.4 12 0Z"/></svg></i></div>
+      <ul class="socials" data-socials></ul>
+    </div>
+  </div>
+</div>
+<script src="../../js/config.js"></script>
+<script src="../../js/icons.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/character.js"></script>
+<script>
+(async () => {
+  const { mascot, ready } = Crisomber;
+  const m = mascot(document.querySelector(".side-mascot"));
+  m.el.classList.add("is-hidden");
+  await ready;
+  await m.appear("bottom");
+  m.wave();
+  setInterval(() => (Math.random() < .7 ? m.wave() : m.laugh()), 16000);
+})();
+</script>
+</body>
+</html>
