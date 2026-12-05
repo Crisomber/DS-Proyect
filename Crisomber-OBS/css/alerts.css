@@ -69,7 +69,9 @@
 .alert--v.show-text .alert__name { animation: tracking-in-contract .9s cubic-bezier(.215,.61,.355,1) .12s both; }
 .alert--v .alert__message { margin-top: 12px; font-size: 32px; font-weight: 600; color: var(--grey-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alert--v.show-text .alert__message { animation: fade-in .6s ease-out .6s both; }
-.alert--v .alert__mascot { left: 18px; bottom: 2px; width: 320px; --fx-size: 70px; }
+.alert--v .alert__mascot { left: 18px; bottom: 2px; width: 320px; --fx-size: 70px;
+  /* nunca invade la zona del texto, aunque la pose sea más ancha */
+  clip-path: inset(-80% 0 0 -80%); }
 .alert--v .alert__burst { position: absolute; inset: 0; pointer-events: none; }
 .alert--v .alert__burst i {
   position: absolute; width: 30px; height: 30px; color: var(--white); opacity: 0;
